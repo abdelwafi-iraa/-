@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المخزن">
+<title>المخزن</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#0f6b57';x.fillRect(0,0,180,180);x.font='96px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('📦',90,98);const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}
+</script>
+<style>
+:root{--bg:#eef1f3;--card:#fff;--tx:#14201d;--mu:#62706c;--ac:#0f6b57;--ac2:#e8f3ef;--bd:#dde3e1;--dg:#b3392b;--wn:#c77d0a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101514;--card:#1a2220;--tx:#e8efed;--mu:#9aaaa5;--ac:#3fbf9f;--ac2:#1d2e29;--bd:#2a3532;--dg:#ef7b6d;--wn:#e8a33d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101514;--card:#1a2220;--tx:#e8efed;--mu:#9aaaa5;--ac:#3fbf9f;--ac2:#1d2e29;--bd:#2a3532;--dg:#ef7b6d;--wn:#e8a33d;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 16px/1.5 Tajawal,system-ui,-apple-system,sans-serif;padding-bottom:84px;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:22px;font-weight:800;margin:4px 0 12px}
+h2{font-size:17px;font-weight:700;margin:16px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1;min-width:0}
+.mu{color:var(--mu);font-size:14px}
+input,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);margin-bottom:8px}
+label{display:block;font-size:14px;color:var(--mu);margin-bottom:3px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 14px;background:var(--ac);color:#fff;cursor:pointer}
+button.g{background:var(--ac2);color:var(--ac)}
+button.d{background:transparent;color:var(--dg);border:1px solid var(--dg)}
+button:disabled{opacity:.4}
+.full{width:100%}
+.img{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--ac2);flex:none;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:11px}
+.q{font-weight:800;font-size:18px;text-align:center;min-width:52px}
+.low{color:var(--wn)}.out{color:var(--dg)}
+nav{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:12px 4px;font-size:14px}
+nav button.on{color:var(--ac);box-shadow:inset 0 3px 0 var(--ac)}
+#md{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;z-index:10}
+#md.show{display:flex}
+#md .sheet{background:var(--bg);width:100%;max-width:560px;max-height:80%;overflow:auto;border-radius:0 0 18px 18px;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:16px}
+#rd{width:100%;min-height:220px;border-radius:10px;overflow:hidden}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:20px;z-index:20;display:none;font-size:14px}
+.tot{font-size:24px;font-weight:800;color:var(--ac)}
+.stk{display:flex;gap:10px}.stk .card{flex:1;text-align:center;margin:0}.stk b{font-size:22px;display:block}
+.inv td,.inv th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right;font-size:14px}
+.inv{width:100%;border-collapse:collapse}
+@media print{nav,button,#toast{display:none!important}body{background:#fff;color:#000}#md{position:static;display:block;background:none}#md .sheet{max-height:none;background:#fff;color:#000}main{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="md"><div class="sheet" id="sh"></div></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=n=>(+n||0).toFixed(2);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+let S={p:[],m:[],i:[],n:1},cart=[],tab="stock",mer="",qs="",ss="",img="",scanner=null;
+try{const r=localStorage.getItem("mkhzan");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+window.onerror=m=>{try{toast("خطأ: "+m)}catch(e){}};
+const save=()=>{try{localStorage.setItem("mkhzan",JSON.stringify(S))}catch(e){toast("تعذّر الحفظ: الذاكرة ممتلئة")}};
+function repair(){let ch=false;S.i.forEach(i=>{if(i.mid&&!S.m.some(m=>m.id===i.mid)){S.m.push({id:i.mid,n:i.mn||"تاجر",ph:""});ch=true}});const mx=S.i.reduce((a,i)=>Math.max(a,+i.id||0),0);if((+S.n||1)<=mx){S.n=mx+1;ch=true}return ch}
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2200)}
+function modal(h){$("#sh").innerHTML=h;$("#md").classList.add("show")}
+async function closeM(){if(scanner){try{await scanner.stop()}catch(e){}scanner=null}$("#md").classList.remove("show");$("#sh").innerHTML=""}
+$("#md").addEventListener("click",e=>{if(e.target.id==="md")closeM()});
+const tabs=[["stock","المخزن"],["sell","بيع"],["mer","التجار"],["inv","الفواتير"]];
+function go(t){tab=t;render()}
+function render(){
+ $("#nav").innerHTML=tabs.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("");
+ $("#app").innerHTML=V[tab]();
+}
+const pimg=p=>p.img?`<img class="img" src="${p.img}" alt="">`:`<div class="img">بدون صورة</div>`;
+const qcls=p=>p.q<=0?"out":p.q<=5?"low":"";
+/* ---------- المخزن ---------- */
+function plist(){
+ const k=qs.trim().toLowerCase();
+ const l=S.p.filter(p=>!k||p.n.toLowerCase().includes(k)||(p.b||"").includes(k));
+ if(!S.p.length)return `<div class="card mu">لا توجد منتجات بعد. اضغط «منتج جديد» أو «مسح باركود» لإضافة أول منتج.</div>`;
+ if(!l.length)return `<div class="card mu">لا نتيجة لهذا البحث.</div>`;
+ return l.map(p=>`<div class="card row" onclick="pm('${p.id}')">${pimg(p)}<div class="sp"><b>${esc(p.n)}</b><div class="mu">${esc(p.b||"بدون باركود")} · ${money(p.pr)}</div></div><div class="q ${qcls(p)}">${p.q}<div class="mu" style="font-size:11px;font-weight:400">متبقٍ</div></div></div>`).join("");
+}
+function sq(v){qs=v;$("#plist").innerHTML=plist()}
+function totalsStock(){const v=S.p.reduce((a,p)=>a+p.q*p.pr,0);return `<div class="stk"><div class="card"><b>${S.p.length}</b><span class="mu">منتج</span></div><div class="card"><b>${S.p.reduce((a,p)=>a+p.q,0)}</b><span class="mu">قطعة في المخزن</span></div><div class="card"><b>${money(v)}</b><span class="mu">قيمة المخزون</span></div></div>`}
+/* ---------- البيع ---------- */
+function slist(){
+ const k=ss.trim().toLowerCase();
+ const l=S.p.filter(p=>p.q>0&&(!k||p.n.toLowerCase().includes(k)||(p.b||"").includes(k))).slice(0,20);
+ return l.map(p=>`<div class="card row" onclick="addCart('${p.id}')">${pimg(p)}<div class="sp"><b>${esc(p.n)}</b><div class="mu">${money(p.pr)} · متبقٍ ${p.q}</div></div><button class="g">إضافة</button></div>`).join("")||`<div class="card mu">لا منتجات متاحة.</div>`;
+}
+function ssq(v){ss=v;$("#slist").innerHTML=slist()}
+function cartHtml(){
+ if(!cart.length)return `<div class="card mu">السلة فارغة. امسح باركود أو اختر منتجًا.</div>`;
+ const t=cart.reduce((a,c)=>a+c.q*c.pr,0);
+ return cart.map((c,i)=>{const p=S.p.find(x=>x.id===c.id);if(!p)return "";return `<div class="card"><div class="row"><div class="sp"><b>${esc(p.n)}</b><div class="mu">متبقٍ ${p.q}</div></div><button class="g" onclick="cq(${i},-1)">−</button><div class="q">${c.q}</div><button class="g" onclick="cq(${i},1)">+</button></div><label>سعر الوحدة</label><input type="number" inputmode="decimal" value="${c.pr}" onchange="cpr(${i},this.value)"><div class="mu">المجموع: ${money(c.q*c.pr)}</div></div>`}).join("")+`<div class="card row"><div class="sp mu">المجموع الكلي</div><div class="tot">${money(t)}</div></div>`;
+}
+function addCart(id){const p=S.p.find(x=>x.id===id);const c=cart.find(x=>x.id===id);
+ if(c){if(c.q>=p.q)return toast("لا يوجد أكثر من "+p.q+" في المخزن");c.q++}else cart.push({id,q:1,pr:p.pr});
+ toast("أضيف: "+p.n);$("#cart").innerHTML=cartHtml()}
+function cq(i,d){const c=cart[i],p=S.p.find(x=>x.id===c.id);const n=c.q+d;
+ if(n<=0)cart.splice(i,1);else if(n>p.q)return toast("لا يوجد أكثر من "+p.q);else c.q=n;$("#cart").innerHTML=cartHtml()}
+function cpr(i,v){cart[i].pr=+v||0;$("#cart").innerHTML=cartHtml()}
+function checkout(){
+ if(!mer)return toast("اختر التاجر أولًا");
+ if(!cart.length)return toast("السلة فارغة");
+ const m=S.m.find(x=>x.id===mer);
+ if(!m)return toast("اختر التاجر أولًا");
+ for(const c of cart){const p=S.p.find(x=>x.id===c.id);if(!p||c.q>p.q)return toast("الكمية غير كافية: "+(p?p.n:"منتج محذوف"))}
+ const lines=cart.map(c=>{const p=S.p.find(x=>x.id===c.id);p.q-=c.q;return {n:p.n,q:c.q,pr:c.pr}});
+ const t=lines.reduce((a,l)=>a+l.q*l.pr,0),pv=$("#paid").value.trim(),pd=pv===""?t:Math.min(t,Math.max(0,+pv||0));const inv={id:S.n++,d:new Date().toISOString(),mid:m.id,mn:m.n,lines,t,pd,pays:pd>0?[{d:new Date().toISOString(),a:pd}]:[]};
+ S.i.unshift(inv);save();cart=[];render();showInv(inv.id);
+}
+/* ---------- الواجهات ---------- */
+const V={
+ stock:()=>`<h1>المخزن</h1>${totalsStock()}<div class="row" style="margin:12px 0 8px"><button class="sp" onclick="pm('')">منتج جديد</button><button class="g sp" onclick="scanStock()">مسح باركود</button></div><input type="search" placeholder="ابحث بالاسم أو الباركود" value="${esc(qs)}" oninput="sq(this.value)"><div id="plist">${plist()}</div>`,
+ sell:()=>`<h1>بيع جديد</h1><label>التاجر</label><div class="row"><select class="sp" onchange="mer=this.value"><option value="">اختر التاجر</option>${S.m.map(m=>`<option value="${m.id}" ${m.id===mer?"selected":""}>${esc(m.n)}</option>`).join("")}</select><button class="g" style="margin-bottom:8px" onclick="mm()">+ تاجر</button></div><button class="g full" onclick="scanSell()" style="margin-bottom:8px">مسح باركود المنتج</button><input type="search" placeholder="ابحث عن منتج" value="${esc(ss)}" oninput="ssq(this.value)"><h2>السلة</h2><div id="cart">${cartHtml()}</div><label>المبلغ المدفوع الآن (اتركه فارغًا إذا دفع كامل المبلغ)</label><input id="paid" type="number" inputmode="decimal" placeholder="كامل المبلغ"><button class="full" onclick="checkout()">إتمام البيع وإصدار الفاتورة</button><h2>المنتجات المتاحة</h2><div id="slist">${slist()}</div>`,
+ mer:()=>`<h1>التجار</h1><button class="full" onclick="mm()" style="margin-bottom:10px">إضافة تاجر</button>${S.m.length?S.m.map(m=>{const iv=S.i.filter(i=>i.mid===m.id);return `<div class="card row" onclick="showMer('${m.id}')"><div class="sp"><b>${esc(m.n)}</b><div class="mu">${esc(m.ph||"")} ${iv.length} فاتورة</div></div><div style="text-align:left">${debt(m.id)>0?`<div class="mu out">متبقٍ عليه</div><div class="tot out" style="font-size:18px">${money(debt(m.id))}</div>`:`<div class="mu">مسدَّد</div>`}</div></div>`}).join(""):`<div class="card mu">لا يوجد تجار بعد. أضف أول تاجر.</div>`}`,
+ inv:()=>`<h1>الفواتير</h1>${S.i.length?S.i.map(i=>`<div class="card row" onclick="showInv(${i.id})"><div class="sp"><b>فاتورة ${i.id} · ${esc(i.mn)}</b><div class="mu">${fd(i.d)}</div></div><div style="text-align:left"><div class="tot" style="font-size:18px">${money(i.t)}</div>${rem(i)>0?`<div class="out mu">متبقٍ ${money(rem(i))}</div>`:""}</div></div>`).join(""):`<div class="card mu">لا توجد فواتير بعد. تظهر هنا بعد أول عملية بيع.</div>`}`
+};
+const fd=d=>new Date(d).toLocaleString("ar-u-nu-latn",{dateStyle:"medium",timeStyle:"short"});
+const paid=i=>i.pd==null?i.t:i.pd,rem=i=>Math.max(0,i.t-paid(i)),debt=id=>S.i.filter(i=>i.mid===id).reduce((a,i)=>a+rem(i),0);
+/* ---------- نوافذ ---------- */
+function pm(id,bc){
+ const p=S.p.find(x=>x.id===id)||{n:"",b:bc||"",pr:"",q:"",img:""};img=p.img||"";
+ modal(`<h2>${id?"تعديل منتج":"منتج جديد"}</h2><div class="row" style="margin-bottom:8px"><div id="pv">${pimg({img})}</div><label class="g sp" style="margin:0;padding:11px;border-radius:10px;text-align:center;background:var(--ac2);color:var(--ac);font-weight:700">التقاط صورة / اختيار<input type="file" accept="image/*" hidden onchange="pickImg(this)"></label></div>
+ <label>اسم المنتج</label><input id="f-n" value="${esc(p.n)}">
+ <label>الباركود</label><div class="row"><input id="f-b" class="sp" inputmode="numeric" value="${esc(p.b)}"><button class="g" style="margin-bottom:8px" onclick="scan(c=>{$('#f-b').value=c})">مسح</button></div>
+ <label>سعر البيع</label><input id="f-p" type="number" inputmode="decimal" value="${p.pr}">
+ <label>الكمية في المخزن</label><input id="f-q" type="number" inputmode="numeric" value="${p.q}">
+ <div class="row"><button class="sp" onclick="sp('${id}')">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>
+ ${id?`<button class="d full" style="margin-top:10px" onclick="this.textContent==='اضغط للتأكيد'?dp('${id}'):(this.textContent='اضغط للتأكيد')">حذف المنتج</button>`:""}`);
+}
+function pickImg(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),s=Math.min(1,240/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);img=c.toDataURL("image/jpeg",.7);$("#pv").innerHTML=pimg({img})};im.src=r.result};r.readAsDataURL(f)}
+function sp(id){
+ const n=$("#f-n").value.trim(),b=$("#f-b").value.trim(),pr=+$("#f-p").value,q=Math.max(0,parseInt($("#f-q").value)||0);
+ if(!n)return toast("اكتب اسم المنتج");
+ if(b&&S.p.some(x=>x.b===b&&x.id!==id))return toast("هذا الباركود مسجّل لمنتج آخر");
+ if(id){Object.assign(S.p.find(x=>x.id===id),{n,b,pr,q,img})}else S.p.unshift({id:uid(),n,b,pr,q,img});
+ save();closeM();render();toast("تم الحفظ");
+}
+function dp(id){S.p=S.p.filter(x=>x.id!==id);cart=cart.filter(c=>c.id!==id);save();closeM();render()}
+function mm(){modal(`<h2>تاجر جديد</h2><label>الاسم</label><input id="m-n" onkeydown="if(event.key==='Enter')sm()"><label>الهاتف (اختياري)</label><input id="m-p" type="tel" onkeydown="if(event.key==='Enter')sm()"><div class="row"><button class="sp" onclick="sm()">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>`)}
+function sm(){const n=$("#m-n").value.trim();if(!n)return toast("اكتب اسم التاجر");const m={id:uid(),n,ph:$("#m-p").value.trim()};S.m.push(m);mer=m.id;save();closeM();render()}
+function showMer(id){const m=S.m.find(x=>x.id===id),iv=S.i.filter(i=>i.mid===id);
+ modal(`<h2>${esc(m.n)}</h2><div class="mu">${esc(m.ph||"")}</div><div class="card" style="margin-top:8px"><div class="row"><div class="sp mu">إجمالي المشتريات</div><b>${money(iv.reduce((a,i)=>a+i.t,0))}</b></div><div class="row"><div class="sp mu">المدفوع</div><b>${money(iv.reduce((a,i)=>a+paid(i),0))}</b></div><div class="row"><div class="sp mu">المتبقي عليه</div><div class="tot ${debt(id)>0?"out":""}">${money(debt(id))}</div></div></div>${debt(id)>0?`<div class="card"><label>تسجيل دفعة من ${esc(m.n)}</label><input id="mp" type="number" inputmode="decimal" placeholder="المبلغ"><button class="full" onclick="payMer('${id}')">تسجيل الدفعة</button><div class="mu" style="margin-top:6px">تُخصم من أقدم فاتورة غير مسدَّدة أولًا.</div></div>`:""}${iv.map(i=>`<div class="card row" onclick="showInv(${i.id})"><div class="sp">فاتورة ${i.id}<div class="mu">${fd(i.d)}</div></div><div style="text-align:left"><b>${money(i.t)}</b>${rem(i)>0?`<div class="out mu">متبقٍ ${money(rem(i))}</div>`:""}</div></div>`).join("")||`<div class="mu">لا فواتير لهذا التاجر.</div>`}<button class="g full" onclick="closeM()">إغلاق</button>`)}
+function invText(i){return `فاتورة رقم ${i.id}\nالتاجر: ${i.mn}\nالتاريخ: ${fd(i.d)}\n\n`+i.lines.map(l=>`${l.n} × ${l.q} × ${money(l.pr)} = ${money(l.q*l.pr)}`).join("\n")+`\n\nالمجموع: ${money(i.t)}\nالمدفوع: ${money(paid(i))}\nالمتبقي: ${money(rem(i))}`}
+function showInv(id){const i=S.i.find(x=>x.id===id);
+ modal(`<h2>فاتورة رقم ${i.id}</h2><div class="mu">التاجر: <b>${esc(i.mn)}</b><br>${fd(i.d)}</div><table class="inv" style="margin:10px 0"><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr>${i.lines.map(l=>`<tr><td>${esc(l.n)}</td><td>${l.q}</td><td>${money(l.pr)}</td><td>${money(l.q*l.pr)}</td></tr>`).join("")}</table><div class="card"><div class="row"><div class="sp">المجموع الكلي</div><b>${money(i.t)}</b></div><div class="row"><div class="sp mu">المدفوع</div><b>${money(paid(i))}</b></div><div class="row"><div class="sp mu">المتبقي</div><div class="tot ${rem(i)>0?"out":""}">${money(rem(i))}</div></div>${(i.pays||[]).map(p=>`<div class="mu">دفعة ${money(p.a)} · ${fd(p.d)}</div>`).join("")}</div>${rem(i)>0?`<div class="card"><label>تسجيل دفعة</label><input id="ip" type="number" inputmode="decimal" placeholder="المبلغ"><button class="full" onclick="payInv(${i.id})">تسجيل الدفعة</button></div>`:""}<div class="row"><button class="sp" onclick="cp(${i.id})">نسخ نص الفاتورة</button><button class="g" onclick="closeM()">إغلاق</button></div><p class="mu">لحفظها PDF افتح الرابط في Safari ثم زر المشاركة ← طباعة.</p>`)}
+function addPay(i,a){const x=Math.min(a,rem(i));i.pd=paid(i)+x;(i.pays=i.pays||[]).push({d:new Date().toISOString(),a:x});return x}
+function payInv(id){const a=+$("#ip").value;if(!(a>0))return toast("اكتب مبلغًا صحيحًا");const i=S.i.find(x=>x.id===id);const x=addPay(i,a);save();toast(x<a?"سُجّل "+money(x)+" فقط وهو كامل المتبقي":"تم تسجيل الدفعة");showInv(id);render()}
+function payMer(id){let a=+$("#mp").value;if(!(a>0))return toast("اكتب مبلغًا صحيحًا");const d=debt(id);if(a>d)a=d;let left=a;S.i.filter(i=>i.mid===id&&rem(i)>0).reverse().forEach(i=>{if(left>0)left-=addPay(i,left)});save();toast("تم تسجيل "+money(a));showMer(id);render()}
+function cp(id){const t=invText(S.i.find(x=>x.id===id));try{navigator.clipboard.writeText(t).then(()=>toast("تم النسخ"),()=>toast("تعذّر النسخ"))}catch(e){toast("تعذّر النسخ")}}
+/* ---------- الباركود ---------- */
+function scan(cb){
+ modal(`<h2>امسح الباركود</h2><div id="rd"></div><p class="mu" id="rm">وجّه الكاميرا نحو الباركود. إن لم تعمل الكاميرا اكتب الرقم يدويًا:</p><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="رقم الباركود"><div class="row"><button class="sp" onclick="manual()">تأكيد</button><button class="g" onclick="closeM()">إلغاء</button></div>`);
+ window._cb=cb;
+ const done=async c=>{if(!scanner)return;try{await scanner.stop()}catch(e){}scanner=null;closeM();cb(c)};
+ window.manual=()=>{const v=$("#mb").value.trim();if(v)done2(v)};
+ const done2=async c=>{if(scanner){try{await scanner.stop()}catch(e){}scanner=null}closeM();cb(c)};
+ try{
+  scanner=new Html5Qrcode("rd");
+  scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:140}},done,()=>{}).catch(()=>{scanner=null;$("#rm").textContent="تعذّر فتح الكاميرا. اكتب الرقم يدويًا:"});
+ }catch(e){scanner=null;$("#rm").textContent="الماسح غير متاح. اكتب الرقم يدويًا:"}
+}
+async function scanFile(inp){const f=inp.files[0];if(!f)return;const cb=window._cb;try{if(scanner){try{await scanner.stop()}catch(e){}scanner=null}const q=new Html5Qrcode("rd");const t=await q.scanFile(f,false);closeM();cb(t)}catch(e){toast("لم أستطع قراءة الباركود. قرّب الصورة وأعد المحاولة")}}
+function scanStock(){scan(c=>{const p=S.p.find(x=>x.b===c);p?pm(p.id):pm("",c)})}
+function scanSell(){scan(c=>{const p=S.p.find(x=>x.b===c);if(!p)return toast("باركود غير مسجّل في المخزن");if(p.q<=0)return toast("نفد من المخزن: "+p.n);addCart(p.id)})}
+if(repair())save();
+render();
+</script>
+</body>
+</html>
