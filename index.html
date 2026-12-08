@@ -180,6 +180,20 @@ function cameraError(e){
  if(n==="NotReadableError"||n==="TrackStartError")return "الكاميرا مستخدمة من تطبيق آخر. أغلقه ثم أعد المحاولة.";
  return "تعذّر تشغيل الكاميرا. يمكنك إدخال الرقم يدويًا.";
 }
+function validRetailBarcode(raw){
+ const s=String(raw||"").replace(/\s+/g,"");
+ if(!/^\d+$/.test(s))return false;
+ if(s.length!==8&&s.length!==12&&s.length!==13)return false;
+ const body=s.slice(0,-1),check=+s.slice(-1);
+ let sum=0,weight=3;
+ for(let i=body.length-1;i>=0;i--){sum+=Number(body[i])*weight;weight=weight===3?1:3}
+ return (10-(sum%10))%10===check;
+}
+function barcodeHint(s){
+ if(!/^\d+$/.test(String(s||"")))return "الباركود يجب أن يحتوي على أرقام فقط.";
+ if(![8,12,13].includes(String(s).length))return "هذا النوع غير مدعوم. استخدم EAN-8 أو UPC-A أو EAN-13.";
+ return "رقم التحقق غير صحيح. لم يتم قبول هذا الباركود؛ أعد توجيه الكاميرا نحو الرمز بوضوح.";
+}
 let scanToken=0;
 async function stopScanner(){
  const old=scanner;scanner=null;
@@ -187,16 +201,22 @@ async function stopScanner(){
 }
 function scan(cb){
  const token=++scanToken;
- modal(`<h2>مسح الباركود</h2><div id="rd" style="width:100%;min-height:230px;background:#111;border-radius:12px;overflow:hidden"></div><p class="mu" id="rm">ضع الباركود داخل الإطار، واجعل الكاميرا قريبة وثابتة حتى يظهر الرقم تلقائيًا.</p><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="أدخل رقم الباركود يدويًا"><div class="row"><button class="sp" onclick="manual()">تأكيد الرقم</button><button class="g" onclick="backFromScanner()">رجوع</button></div>`);
+ modal(`<h2>مسح الباركود</h2><div id="rd" style="width:100%;min-height:250px;background:#111;border-radius:12px;overflow:hidden"></div><p class="mu" id="rm">ضع الباركود أفقيًا داخل الإطار. أبعد الهاتف قليلًا حتى تصبح الخطوط واضحة وثابتة.</p><div class="mu" style="margin:6px 0 10px">المسافة المناسبة غالبًا 10–20 سم، وتجنب انعكاس الضوء.</div><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="أدخل رقم الباركود يدويًا"><div class="row"><button class="sp" onclick="manual()">تأكيد الرقم</button><button class="g" onclick="backFromScanner()">رجوع</button></div>`);
  window._cb=cb;
- const done=async value=>{
+ let lastCode="",sameCount=0;
+ const finish=async value=>{
   if(token!==scanToken)return;
   scanToken++;
   await stopScanner();
   closeM();
   cb(value);
  };
- window.manual=()=>{const v=$("#mb").value.trim();if(!v)return toast("اكتب رقم الباركود");done(v)};
+ window.manual=()=>{
+  const v=$("#mb").value.trim();
+  if(!v)return toast("اكتب رقم الباركود");
+  if(!validRetailBarcode(v))return toast(barcodeHint(v));
+  finish(v);
+ };
  window.backFromScanner=async()=>{scanToken++;await stopScanner();closeM()};
  (async()=>{
   let permissionStream=null,instance=null;
@@ -212,34 +232,50 @@ function scan(cb){
     if(back)cameraId=back.id;
    }catch(e){}
    if(token!==scanToken)return;
-   const formats=[
-    Html5QrcodeSupportedFormats.EAN_13,
-    Html5QrcodeSupportedFormats.EAN_8,
-    Html5QrcodeSupportedFormats.UPC_A,
-    Html5QrcodeSupportedFormats.UPC_E,
-    Html5QrcodeSupportedFormats.CODE_128,
-    Html5QrcodeSupportedFormats.CODE_39,
-    Html5QrcodeSupportedFormats.ITF,
-    Html5QrcodeSupportedFormats.CODABAR
-   ];
-   instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});
-   scanner=instance;
+   const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A];
+   instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
    const config={
-    fps:20,
-    qrbox:(w,h)=>({width:Math.max(240,Math.min(420,w-24)),height:Math.max(100,Math.min(180,h-24))}),
+    fps:15,
+    qrbox:(w,h)=>({width:Math.max(260,Math.min(520,w-20)),height:Math.max(85,Math.min(135,Math.round((w-20)/4)))}),
     aspectRatio:1.777,
     disableFlip:true,
     videoConstraints:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}
    };
-   try{
-    await instance.start(cameraId||{facingMode:"environment"},config,done,()=>{});
-   }catch(firstError){
+   const onRead=(decodedText)=>{
+    if(token!==scanToken)return;
+    const code=String(decodedText||"").trim();
+    if(!validRetailBarcode(code)){
+     lastCode="";sameCount=0;
+     const el=$("#rm");if(el)el.textContent=barcodeHint(code);
+     return;
+    }
+    if(code===lastCode)sameCount++;else{lastCode=code;sameCount=1}
+    const el=$("#rm");
+    if(el)el.textContent=sameCount<2?"تم التقاط الرقم؛ ثبّت الهاتف لحظة للتحقق...":"تم التحقق من الباركود.";
+    if(sameCount>=2)finish(code);
+   };
+   const onMiss=()=>{lastCode="";sameCount=0};
+   try{await instance.start(cameraId||{facingMode:"environment"},config,onRead,onMiss)}
+   catch(firstError){
     if(token!==scanToken)return;
     await stopScanner();
     instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
-    await instance.start({facingMode:"environment"},config,done,()=>{});
+    await instance.start({facingMode:"environment"},config,onRead,onMiss);
    }
    if(token!==scanToken)await stopScanner();
+   const video=$("#rd video");
+   if(video&&video.srcObject){
+    const track=video.srcObject.getVideoTracks()[0];
+    if(track){
+     try{
+      const caps=track.getCapabilities?track.getCapabilities():{};
+      const advanced={};
+      if(caps.focusMode&&caps.focusMode.includes("continuous"))advanced.focusMode="continuous";
+      if(caps.exposureMode&&caps.exposureMode.includes("continuous"))advanced.exposureMode="continuous";
+      if(Object.keys(advanced).length)await track.applyConstraints({advanced:[advanced]});
+     }catch(e){}
+    }
+   }
   }catch(e){
    if(permissionStream)permissionStream.getTracks().forEach(t=>t.stop());
    if(token!==scanToken)return;
@@ -254,15 +290,11 @@ async function scanFile(inp){
  const cb=window._cb;scanToken++;
  await stopScanner();
  try{
-  const formats=[
-   Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,
-   Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,
-   Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,
-   Html5QrcodeSupportedFormats.ITF,Html5QrcodeSupportedFormats.CODABAR
-  ];
+  const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A];
   const reader=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});
   const result=await reader.scanFile(file,false);
   try{await reader.clear()}catch(e){}
+  if(!validRetailBarcode(result))return toast(barcodeHint(result));
   closeM();cb(result);
  }catch(e){toast("تعذّرت قراءة الصورة. صوّر الباركود بوضوح ومن دون انعكاس الضوء")}
 }
