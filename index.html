@@ -219,18 +219,9 @@ function scan(cb){
  };
  window.backFromScanner=async()=>{scanToken++;await stopScanner();closeM()};
  (async()=>{
-  let permissionStream=null,instance=null;
+  let instance=null;
   try{
    if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("HTTPS_REQUIRED");
-   permissionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-   if(token!==scanToken){permissionStream.getTracks().forEach(t=>t.stop());return}
-   permissionStream.getTracks().forEach(t=>t.stop());permissionStream=null;
-   let cameraId=null;
-   try{
-    const cameras=await Html5Qrcode.getCameras();
-    const back=cameras.find(x=>/back|rear|environment|خلف/i.test(x.label))||cameras[cameras.length-1];
-    if(back)cameraId=back.id;
-   }catch(e){}
    if(token!==scanToken)return;
    const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A];
    instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
@@ -257,12 +248,18 @@ function scan(cb){
     if(sameCount>=2)finish(code);
    };
    const onMiss=()=>{};
-   try{await instance.start(cameraId||{facingMode:"environment"},config,onRead,onMiss)}
+   try{await instance.start({facingMode:"environment"},config,onRead,onMiss)}
    catch(firstError){
     if(token!==scanToken)return;
     await stopScanner();
+    let back=null;
+    try{
+     const cameras=await Html5Qrcode.getCameras();
+     back=cameras.find(x=>/back|rear|environment|خلف/i.test(x.label))||cameras[cameras.length-1];
+    }catch(e){}
+    if(!back)throw firstError;
     instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
-    await instance.start({facingMode:"environment"},config,onRead,onMiss);
+    await instance.start(back.id,config,onRead,onMiss);
    }
    if(token!==scanToken)await stopScanner();
    const video=$("#rd video");
@@ -279,7 +276,6 @@ function scan(cb){
     }
    }
   }catch(e){
-   if(permissionStream)permissionStream.getTracks().forEach(t=>t.stop());
    if(token!==scanToken)return;
    await stopScanner();
    const msg=e&&e.message==="HTTPS_REQUIRED"?"يجب فتح التطبيق عبر رابط HTTPS حتى تعمل الكاميرا.":cameraError(e);
