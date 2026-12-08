@@ -82,7 +82,7 @@ function plist(){
  const l=S.p.filter(p=>!k||p.n.toLowerCase().includes(k)||(p.b||"").includes(k));
  if(!S.p.length)return `<div class="card mu">لا توجد منتجات بعد. اضغط «منتج جديد» أو «مسح باركود» لإضافة أول منتج.</div>`;
  if(!l.length)return `<div class="card mu">لا نتيجة لهذا البحث.</div>`;
- return l.map(p=>`<div class="card row" onclick="pm('${p.id}')">${pimg(p)}<div class="sp"><b>${esc(p.n)}</b><div class="mu">${esc(p.b||"بدون باركود")} · ${money(p.pr)}</div></div><div class="q ${qcls(p)}">${p.q}<div class="mu" style="font-size:11px;font-weight:400">متبقٍ</div></div></div>`).join("");
+ return l.map(p=>`<div class="card row" onclick="pm('${p.id}')">${pimg(p)}<div class="sp"><b>${esc(p.n)}</b><div class="mu">${p.b?esc(p.b)+" · ":""}${money(p.pr)} MAD</div></div><div class="q ${qcls(p)}">${p.q}<div class="mu" style="font-size:11px;font-weight:400">متبقٍ</div></div></div>`).join("");
 }
 function sq(v){qs=v;$("#plist").innerHTML=plist()}
 function totalsStock(){const v=S.p.reduce((a,p)=>a+p.q*p.pr,0);return `<div class="stk"><div class="card"><b>${S.p.length}</b><span class="mu">منتج</span></div><div class="card"><b>${S.p.reduce((a,p)=>a+p.q,0)}</b><span class="mu">قطعة في المخزن</span></div><div class="card"><b>${money(v)}</b><span class="mu">قيمة المخزون</span></div></div>`}
