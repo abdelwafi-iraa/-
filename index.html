@@ -180,19 +180,24 @@ function cameraError(e){
  if(n==="NotReadableError"||n==="TrackStartError")return "الكاميرا مستخدمة من تطبيق آخر. أغلقه ثم أعد المحاولة.";
  return "تعذّر تشغيل الكاميرا. يمكنك إدخال الرقم يدويًا.";
 }
+function normalizeBarcode(raw){return String(raw||"").trim().replace(/\s+/g,"");}
 function validRetailBarcode(raw){
- const s=String(raw||"").replace(/\s+/g,"");
- if(!/^\d+$/.test(s))return false;
- if(s.length!==8&&s.length!==12&&s.length!==13)return false;
- const body=s.slice(0,-1),check=+s.slice(-1);
- let sum=0,weight=3;
- for(let i=body.length-1;i>=0;i--){sum+=Number(body[i])*weight;weight=weight===3?1:3}
- return (10-(sum%10))%10===check;
+ const s=normalizeBarcode(raw);
+ if(!s||s.length>80||/[\u0000-\u001f]/.test(s))return false;
+ if(/^\d+$/.test(s)){
+  if(s.length!==8&&s.length!==12&&s.length!==13)return false;
+  const body=s.slice(0,-1),check=+s.slice(-1);
+  let sum=0,weight=3;
+  for(let i=body.length-1;i>=0;i--){sum+=Number(body[i])*weight;weight=weight===3?1:3}
+  return (10-(sum%10))%10===check;
+ }
+ return /^[A-Za-z0-9._\/-]{3,80}$/.test(s);
 }
 function barcodeHint(s){
- if(!/^\d+$/.test(String(s||"")))return "الباركود يجب أن يحتوي على أرقام فقط.";
- if(![8,12,13].includes(String(s).length))return "هذا النوع غير مدعوم. استخدم EAN-8 أو UPC-A أو EAN-13.";
- return "رقم التحقق غير صحيح. لم يتم قبول هذا الباركود؛ أعد توجيه الكاميرا نحو الرمز بوضوح.";
+ const v=normalizeBarcode(s);
+ if(!v)return "لم يتم التقاط باركود. قرّب الكاميرا واجعل الخطوط واضحة.";
+ if(/^\d+$/.test(v)&&[8,12,13].includes(v.length))return "رقم التحقق غير صحيح. لم نقبل القراءة حتى لا يُسجّل رقم خاطئ.";
+ return "الباركود غير واضح أو نوعه غير مدعوم. أعد توجيه الكاميرا نحو الرمز.";
 }
 let scanToken=0;
 async function stopScanner(){
@@ -235,29 +240,32 @@ function scan(cb){
   try{
    if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("HTTPS_REQUIRED");
    if(token!==scanToken)return;
-   const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A];
+   const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF];
    instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
    const config={
-    fps:20,
-    qrbox:(w,h)=>({width:Math.max(160,Math.min(520,w-24)),height:Math.max(70,Math.min(130,h-24,Math.round((w-24)/4)))}),
-    aspectRatio:1.777,
-    disableFlip:true,
-    
+    fps:12,
+    disableFlip:false,
+    videoConstraints:{
+     facingMode:{ideal:"environment"},
+     width:{ideal:1920},
+     height:{ideal:1080}
+    }
    };
    const onRead=(decodedText)=>{
     if(token!==scanToken)return;
-    const code=String(decodedText||"").trim();
+    const code=normalizeBarcode(decodedText);
     if(!validRetailBarcode(code)){
      lastCode="";sameCount=0;
      const el=$("#rm");if(el)el.textContent=barcodeHint(code);
      return;
     }
     const now=Date.now();
-    if(code===lastCode&&now-lastReadAt<1800)sameCount++;else{lastCode=code;sameCount=1}
+    if(code===lastCode&&now-lastReadAt>=250&&now-lastReadAt<2500)sameCount++;
+    else{lastCode=code;sameCount=1}
     lastReadAt=now;
     const el=$("#rm");
-    if(el)el.textContent=sameCount<2?"تم التقاط الرقم؛ ثبّت الهاتف لحظة للتحقق...":"تم التحقق من الباركود.";
-    if(sameCount>=2)finish(code);
+    if(el)el.textContent=sameCount<3?"تم التقاط القراءة؛ ثبّت الهاتف حتى نتحقق منها...":"تكررت القراءة وتأكدنا من الرقم.";
+    if(sameCount>=3)finish(code);
    };
    const onMiss=()=>{};
    try{await instance.start({facingMode:"environment"},config,onRead,onMiss)}
@@ -300,9 +308,9 @@ async function scanFile(inp){
  const cb=window._cb;scanToken++;
  await stopScanner();
  try{
-  const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A];
+  const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF];
   const reader=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});
-  const result=await reader.scanFile(file,false);
+  const result=normalizeBarcode(await reader.scanFile(file,false));
   try{await reader.clear()}catch(e){}
   if(!validRetailBarcode(result))return toast(barcodeHint(result));
   closeM();cb(result);
