@@ -173,57 +173,98 @@ function payMer(id){let a=+$("#mp").value;if(!(a>0))return toast("اكتب مب�
 function cp(id){const t=invText(S.i.find(x=>x.id===id));try{navigator.clipboard.writeText(t).then(()=>toast("تم النسخ"),()=>toast("تعذّر النسخ"))}catch(e){toast("تعذّر النسخ")}}
 /* ---------- الباركود ---------- */
 function cameraError(e){
- const n=e&&e.name||"",m=String(e&&e.message||"");
+ const n=e&&e.name||"";
  if(!window.isSecureContext)return "يجب فتح التطبيق عبر رابط HTTPS حتى تعمل الكاميرا.";
- if(n==="NotAllowedError"||n==="PermissionDeniedError")return "لم يُسمح للتطبيق باستخدام الكاميرا. فعّل إذن الكاميرا من إعدادات Safari ثم أعد المحاولة.";
- if(n==="NotFoundError"||n==="DevicesNotFoundError")return "لم يتم العثور على كاميرا متاحة في هذا الجهاز.";
+ if(n==="NotAllowedError"||n==="PermissionDeniedError")return "لم يُسمح للتطبيق باستخدام الكاميرا. فعّل إذن الكاميرا من إعدادات Safari.";
+ if(n==="NotFoundError"||n==="DevicesNotFoundError")return "لم يتم العثور على كاميرا متاحة.";
  if(n==="NotReadableError"||n==="TrackStartError")return "الكاميرا مستخدمة من تطبيق آخر. أغلقه ثم أعد المحاولة.";
- return "تعذّر تشغيل الكاميرا. تحقق من إذن الكاميرا أو أدخل الرقم يدويًا.";
+ return "تعذّر تشغيل الكاميرا. يمكنك إدخال الرقم يدويًا.";
+}
+let scanToken=0;
+async function stopScanner(){
+ const old=scanner;scanner=null;
+ if(old){try{await old.stop()}catch(e){}try{await old.clear()}catch(e){}}
 }
 function scan(cb){
- modal(`<h2>امسح الباركود</h2><div id="rd"></div><p class="mu" id="rm">اسمح للتطبيق باستخدام الكاميرا عند ظهور الطلب، ثم وجّهها نحو الباركود.</p><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="رقم الباركود"><div class="row"><button class="sp" onclick="manual()">تأكيد</button><button class="g" onclick="closeM()">إلغاء</button></div>`);
+ const token=++scanToken;
+ modal(`<h2>مسح الباركود</h2><div id="rd" style="width:100%;min-height:230px;background:#111;border-radius:12px;overflow:hidden"></div><p class="mu" id="rm">ضع الباركود داخل الإطار، واجعل الكاميرا قريبة وثابتة حتى يظهر الرقم تلقائيًا.</p><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="أدخل رقم الباركود يدويًا"><div class="row"><button class="sp" onclick="manual()">تأكيد الرقم</button><button class="g" onclick="backFromScanner()">رجوع</button></div>`);
  window._cb=cb;
- const done=async c=>{if(scanner){try{await scanner.stop()}catch(e){}scanner=null}closeM();cb(c)};
+ const done=async value=>{
+  if(token!==scanToken)return;
+  scanToken++;
+  await stopScanner();
+  closeM();
+  cb(value);
+ };
  window.manual=()=>{const v=$("#mb").value.trim();if(!v)return toast("اكتب رقم الباركود");done(v)};
+ window.backFromScanner=async()=>{scanToken++;await stopScanner();closeM()};
  (async()=>{
-  let instance=null,stream=null;
+  let permissionStream=null,instance=null;
   try{
    if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("HTTPS_REQUIRED");
-   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-   stream.getTracks().forEach(t=>t.stop());stream=null;
+   permissionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+   if(token!==scanToken){permissionStream.getTracks().forEach(t=>t.stop());return}
+   permissionStream.getTracks().forEach(t=>t.stop());permissionStream=null;
    let cameraId=null;
    try{
     const cameras=await Html5Qrcode.getCameras();
-    const back=cameras.find(c=>/back|rear|environment|خلف/i.test(c.label))||cameras[cameras.length-1];
+    const back=cameras.find(x=>/back|rear|environment|خلف/i.test(x.label))||cameras[cameras.length-1];
     if(back)cameraId=back.id;
    }catch(e){}
-   instance=new Html5Qrcode("rd");scanner=instance;
-   const config={fps:12,qrbox:(w,h)=>({width:Math.min(280,w-30),height:Math.min(160,h-30)}),aspectRatio:1.7};
+   if(token!==scanToken)return;
+   const formats=[
+    Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8,
+    Html5QrcodeSupportedFormats.UPC_A,
+    Html5QrcodeSupportedFormats.UPC_E,
+    Html5QrcodeSupportedFormats.CODE_128,
+    Html5QrcodeSupportedFormats.CODE_39,
+    Html5QrcodeSupportedFormats.ITF,
+    Html5QrcodeSupportedFormats.CODABAR
+   ];
+   instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});
+   scanner=instance;
+   const config={
+    fps:20,
+    qrbox:(w,h)=>({width:Math.max(240,Math.min(420,w-24)),height:Math.max(100,Math.min(180,h-24))}),
+    aspectRatio:1.777,
+    disableFlip:true,
+    videoConstraints:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}
+   };
    try{
     await instance.start(cameraId||{facingMode:"environment"},config,done,()=>{});
    }catch(firstError){
-    if(!cameraId)throw firstError;
-    try{await instance.clear()}catch(e){}
-    instance=new Html5Qrcode("rd");scanner=instance;
+    if(token!==scanToken)return;
+    await stopScanner();
+    instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
     await instance.start({facingMode:"environment"},config,done,()=>{});
    }
+   if(token!==scanToken)await stopScanner();
   }catch(e){
-   if(stream)stream.getTracks().forEach(t=>t.stop());
-   if(scanner){try{await scanner.stop()}catch(x){}try{await scanner.clear()}catch(x){}}
-   scanner=null;
+   if(permissionStream)permissionStream.getTracks().forEach(t=>t.stop());
+   if(token!==scanToken)return;
+   await stopScanner();
    const msg=e&&e.message==="HTTPS_REQUIRED"?"يجب فتح التطبيق عبر رابط HTTPS حتى تعمل الكاميرا.":cameraError(e);
    const el=$("#rm");if(el)el.textContent=msg+" يمكنك إدخال الرقم يدويًا أو التقاط صورة للباركود.";
   }
  })();
 }
 async function scanFile(inp){
- const f=inp.files[0];if(!f)return;const cb=window._cb;
+ const file=inp.files[0];if(!file)return;
+ const cb=window._cb;scanToken++;
+ await stopScanner();
  try{
-  if(scanner){try{await scanner.stop()}catch(e){}try{await scanner.clear()}catch(e){}scanner=null}
-  const q=new Html5Qrcode("rd");const t=await q.scanFile(f,false);
-  try{await q.clear()}catch(e){}
-  closeM();cb(t);
- }catch(e){toast("لم أستطع قراءة الباركود من الصورة. حاول تصويره بوضوح أكبر")}
+  const formats=[
+   Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,
+   Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,
+   Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,
+   Html5QrcodeSupportedFormats.ITF,Html5QrcodeSupportedFormats.CODABAR
+  ];
+  const reader=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});
+  const result=await reader.scanFile(file,false);
+  try{await reader.clear()}catch(e){}
+  closeM();cb(result);
+ }catch(e){toast("تعذّرت قراءة الصورة. صوّر الباركود بوضوح ومن دون انعكاس الضوء")}
 }
 function scanStock(){scan(c=>{const p=S.p.find(x=>x.b===c);p?pm(p.id):pm("",c)})}
 function scanSell(){scan(c=>{const p=S.p.find(x=>x.b===c);if(!p)return toast("باركود غير مسجّل في المخزن");if(p.q<=0)return toast("نفد من المخزن: "+p.n);addCart(p.id)})}
