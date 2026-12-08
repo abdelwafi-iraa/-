@@ -245,13 +245,13 @@ function scan(cb){
    const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF];
    instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
    const config={
-    fps:12,
-    disableFlip:false,
-    videoConstraints:{
-     facingMode:{ideal:"environment"},
-     width:{ideal:1920},
-     height:{ideal:1080}
-    }
+    fps:10,
+    aspectRatio:1.333333,
+    disableFlip:true,
+    qrbox:(w,h)=>({
+     width:Math.max(1,Math.min(w-12,Math.round(w*0.94))),
+     height:Math.max(1,Math.min(h-12,Math.round(h*0.30)))
+    })
    };
    const onRead=(decodedText)=>{
     if(token!==scanToken)return;
@@ -269,7 +269,15 @@ function scan(cb){
     if(el)el.textContent=sameCount<3?"تم التقاط القراءة؛ ثبّت الهاتف حتى نتحقق منها...":"تكررت القراءة وتأكدنا من الرقم.";
     if(sameCount>=3)finish(code);
    };
-   const onMiss=()=>{};
+   let lastMissMessage=0;
+   const onMiss=(err)=>{
+    const now=Date.now();
+    if(now-lastMissMessage>2500){
+     lastMissMessage=now;
+     const el=$("#rm");
+     if(el&&sameCount===0)el.textContent="الكاميرا تعمل؛ حرّك الباركود داخل الإطار وثبّت الهاتف حتى تلتقطه.";
+    }
+   };
    try{await instance.start({facingMode:"environment"},config,onRead,onMiss)}
    catch(firstError){
     if(token!==scanToken)return;
