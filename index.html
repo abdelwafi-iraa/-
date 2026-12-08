@@ -203,7 +203,7 @@ function scan(cb){
  const token=++scanToken;
  modal(`<h2>مسح الباركود</h2><div id="rd" style="width:100%;min-height:250px;background:#111;border-radius:12px;overflow:hidden"></div><p class="mu" id="rm">ضع الباركود أفقيًا داخل الإطار. أبعد الهاتف قليلًا حتى تصبح الخطوط واضحة وثابتة.</p><div class="mu" style="margin:6px 0 10px">المسافة المناسبة غالبًا 10–20 سم، وتجنب انعكاس الضوء.</div><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="أدخل رقم الباركود يدويًا"><div class="row"><button class="sp" onclick="manual()">تأكيد الرقم</button><button class="g" onclick="backFromScanner()">رجوع</button></div>`);
  window._cb=cb;
- let lastCode="",sameCount=0;
+ let lastCode="",sameCount=0,lastReadAt=0;
  const finish=async value=>{
   if(token!==scanToken)return;
   scanToken++;
@@ -249,12 +249,12 @@ function scan(cb){
      const el=$("#rm");if(el)el.textContent=barcodeHint(code);
      return;
     }
-    if(code===lastCode)sameCount++;else{lastCode=code;sameCount=1}
+    const now=Date.now();\n    if(code===lastCode&&now-lastReadAt<1800)sameCount++;else{lastCode=code;sameCount=1}\n    lastReadAt=now;
     const el=$("#rm");
     if(el)el.textContent=sameCount<2?"تم التقاط الرقم؛ ثبّت الهاتف لحظة للتحقق...":"تم التحقق من الباركود.";
     if(sameCount>=2)finish(code);
    };
-   const onMiss=()=>{lastCode="";sameCount=0};
+   const onMiss=()=>{};
    try{await instance.start(cameraId||{facingMode:"environment"},config,onRead,onMiss)}
    catch(firstError){
     if(token!==scanToken)return;
