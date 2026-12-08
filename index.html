@@ -45,6 +45,7 @@ nav button.on{color:var(--ac);box-shadow:inset 0 3px 0 var(--ac)}
 .stk{display:flex;gap:10px}.stk .card{flex:1;text-align:center;margin:0}.stk b{font-size:22px;display:block}
 .inv td,.inv th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right;font-size:14px}
 .inv{width:100%;border-collapse:collapse}
+.sell-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.sell-product{min-width:0;padding:7px 5px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:center;font-size:13px}.sell-product img,.sell-noimg{width:100%;height:105px;object-fit:cover;border-radius:8px;background:var(--ac2)}.sell-noimg{display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:11px}.sell-product b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sell-product strong{color:var(--ac);font-size:14px}.sell-product small{color:var(--mu);font-size:11px}.sell-pager{margin:12px 0}.sell-bottom{position:fixed;bottom:56px;left:0;right:0;z-index:4;background:var(--card);border-top:1px solid var(--bd);padding:9px 14px calc(9px + env(safe-area-inset-bottom,0px));}.sell-bottom button{max-width:560px;display:block;margin:auto}@media(min-width:580px){.sell-bottom{left:calc((100% - 560px)/2);right:calc((100% - 560px)/2)}}
 @media print{nav,button,#toast{display:none!important}body{background:#fff;color:#000}#md{position:static;display:block;background:none}#md .sheet{max-height:none;background:#fff;color:#000}main{display:none}}
 </style>
 </head>
@@ -58,7 +59,7 @@ const $=s=>document.querySelector(s);
 const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const money=n=>(+n||0).toFixed(2);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-let S={p:[],m:[],i:[],n:1},cart=[],tab="stock",mer="",qs="",ss="",img="",scanner=null,torchOn=false;
+let S={p:[],m:[],i:[],n:1},cart=[],tab="stock",mer="",qs="",ss="",sellPage=0,img="",scanner=null,torchOn=false;
 try{const r=localStorage.getItem("mkhzan");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 window.onerror=m=>{try{toast("خطأ: "+m)}catch(e){}};
 const save=()=>{try{localStorage.setItem("mkhzan",JSON.stringify(S))}catch(e){toast("تعذّر الحفظ: الذاكرة ممتلئة")}};
@@ -68,7 +69,7 @@ function modal(h){$("#sh").innerHTML=h;$("#md").classList.add("show")}
 async function closeM(){scanToken++;await stopScanner();torchOn=false;$("#md").classList.remove("show");$("#sh").innerHTML=""}
 $("#md").addEventListener("click",e=>{if(e.target.id==="md")closeM()});
 const tabs=[["stock","المخزن"],["sell","بيع"],["mer","التجار"],["inv","الفواتير"]];
-function go(t){tab=t;render()}
+function go(t){tab=t;if(t==="sell"){cart=[];ss="";sellPage=0}render()}
 function render(){
  $("#nav").innerHTML=tabs.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("");
  $("#app").innerHTML=V[tab]();
@@ -88,10 +89,16 @@ function totalsStock(){const v=S.p.reduce((a,p)=>a+p.q*p.pr,0);return `<div clas
 /* ---------- البيع ---------- */
 function slist(){
  const k=ss.trim().toLowerCase();
- const l=S.p.filter(p=>p.q>0&&(!k||p.n.toLowerCase().includes(k)||(p.b||"").includes(k))).slice(0,20);
- return l.map(p=>`<div class="card row" onclick="addCart('${p.id}')">${pimg(p)}<div class="sp"><b>${esc(p.n)}</b><div class="mu">${money(p.pr)} · متبقٍ ${p.q}</div></div><button class="g">إضافة</button></div>`).join("")||`<div class="card mu">لا منتجات متاحة.</div>`;
+ const all=S.p.filter(p=>p.q>0&&(!k||p.n.toLowerCase().includes(k)||(p.b||"").includes(k)));
+ const pages=Math.max(1,Math.ceil(all.length/12));sellPage=Math.min(sellPage,pages-1);
+ const page=all.slice(sellPage*12,(sellPage+1)*12);
+ const cards=page.map(p=>`<button class="sell-product" onclick="addCart('${p.id}')">${p.img?`<img src="${p.img}" alt="">`:`<div class="sell-noimg">بدون صورة</div>`}<b>${esc(p.n)}</b><strong>${money(p.pr)}</strong><small>المتاح: ${p.q}</small></button>`).join("");
+ const pager=pages>1?`<div class="row sell-pager"><button class="g" ${sellPage===0?"disabled":""} onclick="changeSellPage(-1)">السابق</button><span class="sp mu" style="text-align:center">صفحة ${sellPage+1} من ${pages}</span><button class="g" ${sellPage===pages-1?"disabled":""} onclick="changeSellPage(1)">التالي</button></div>`:"";
+ return (cards?`<div class="sell-grid">${cards}</div>`: `<div class="card mu">لا توجد منتجات متاحة.</div>`)+pager;
 }
-function ssq(v){ss=v;$("#slist").innerHTML=slist()}
+function changeSellPage(d){sellPage+=d;$("#slist").innerHTML=slist();window.scrollTo({top:0,behavior:"smooth"})}
+function chooseSeller(id){mer=id;ss="";sellPage=0;render()}
+function ssq(v){ss=v;sellPage=0;$("#slist").innerHTML=slist()}
 function cartHtml(){
  if(!cart.length)return `<div class="card mu">السلة فارغة. امسح باركود أو اختر منتجًا.</div>`;
  const t=cart.reduce((a,c)=>a+c.q*c.pr,0);
@@ -104,19 +111,28 @@ function cq(i,d){const c=cart[i],p=S.p.find(x=>x.id===c.id);const n=c.q+d;
  if(n<=0)cart.splice(i,1);else if(n>p.q)return toast("لا يوجد أكثر من "+p.q);else c.q=n;$("#cart").innerHTML=cartHtml()}
 function cpr(i,v){cart[i].pr=+v||0;$("#cart").innerHTML=cartHtml()}
 function checkout(){
- if(!mer)return toast("اختر التاجر أولًا");
+ if(!mer)return toast("اختر البائع أولًا");
  if(!cart.length)return toast("السلة فارغة");
- const m=S.m.find(x=>x.id===mer);
- if(!m)return toast("اختر التاجر أولًا");
+ const m=S.m.find(x=>x.id===mer);if(!m)return toast("اختر البائع أولًا");
  for(const c of cart){const p=S.p.find(x=>x.id===c.id);if(!p||c.q>p.q)return toast("الكمية غير كافية: "+(p?p.n:"منتج محذوف"))}
- const lines=cart.map(c=>{const p=S.p.find(x=>x.id===c.id);p.q-=c.q;return {pid:p.id,n:p.n,q:c.q,pr:c.pr}});
- const t=lines.reduce((a,l)=>a+l.q*l.pr,0),pv=$("#paid").value.trim(),pd=pv===""?t:Math.min(t,Math.max(0,+pv||0));const inv={id:S.n++,d:new Date().toISOString(),mid:m.id,mn:m.n,lines,t,pd,pays:pd>0?[{d:new Date().toISOString(),a:pd}]:[]};
- S.i.unshift(inv);save();cart=[];render();showInv(inv.id);
+ const total=cart.reduce((a,c)=>a+c.q*c.pr,0);
+ modal(`<h2>المبلغ المدفوع</h2><div class="card row"><span class="sp mu">إجمالي الفاتورة</span><b class="tot">${money(total)}</b></div><label>المبلغ الذي دفعه الزبون</label><input id="paid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${money(total)}"><div class="row"><button class="sp" onclick="completeCheckout()">تأكيد وإصدار الفاتورة</button><button class="g" onclick="closeM()">إلغاء</button></div>`);
+}
+function completeCheckout(){
+ const m=S.m.find(x=>x.id===mer);if(!m||!cart.length)return toast("تعذّر إتمام البيع");
+ const lines=cart.map(c=>{const p=S.p.find(x=>x.id===c.id);if(!p||c.q>p.q)return null;return {pid:p.id,n:p.n,q:c.q,pr:c.pr}});
+ if(lines.some(x=>!x))return toast("الكمية غير كافية في المخزن");
+ const t=lines.reduce((a,l)=>a+l.q*l.pr,0),raw=$("#paid").value.trim();
+ const pd=raw===""?t:+raw;
+ if(!Number.isFinite(pd)||pd<0)return toast("أدخل مبلغًا صحيحًا");
+ const inv={id:S.n++,d:new Date().toISOString(),mid:m.id,mn:m.n,lines,t,pd:Math.min(t,pd),pays:pd>0?[{d:new Date().toISOString(),a:Math.min(t,pd)}]:[]};
+ lines.forEach(l=>{const p=S.p.find(x=>x.id===l.pid);p.q-=l.q});
+ S.i.unshift(inv);save();cart=[];mer="";closeM();go("sell");showInv(inv.id);
 }
 /* ---------- الواجهات ---------- */
 const V={
  stock:()=>`<h1>المخزن</h1>${totalsStock()}<div class="row" style="margin:12px 0 8px"><button class="sp" onclick="pm('')">منتج جديد</button><button class="g sp" onclick="scanStock()">مسح باركود</button></div><input type="search" placeholder="ابحث بالاسم أو الباركود" value="${esc(qs)}" oninput="sq(this.value)"><div id="plist">${plist()}</div>`,
- sell:()=>`<h1>بيع جديد</h1><label>التاجر</label><div class="row"><select class="sp" onchange="mer=this.value"><option value="">اختر التاجر</option>${S.m.map(m=>`<option value="${m.id}" ${m.id===mer?"selected":""}>${esc(m.n)}</option>`).join("")}</select><button class="g" style="margin-bottom:8px" onclick="mm()">+ تاجر</button></div><button class="g full" onclick="scanSell()" style="margin-bottom:8px">مسح باركود المنتج</button><input type="search" placeholder="ابحث عن منتج" value="${esc(ss)}" oninput="ssq(this.value)"><h2>السلة</h2><div id="cart">${cartHtml()}</div><label>المبلغ المدفوع الآن (اتركه فارغًا إذا دفع كامل المبلغ)</label><input id="paid" type="number" inputmode="decimal" placeholder="كامل المبلغ"><button class="full" onclick="checkout()">إتمام البيع وإصدار الفاتورة</button><h2>المنتجات المتاحة</h2><div id="slist">${slist()}</div>`,
+ sell:()=>!mer?`<h1>بيع جديد</h1><div class="card"><label>اختر البائع</label><select class="full" onchange="chooseSeller(this.value)"><option value="">اختر البائع</option>${S.m.map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join("")}</select><button class="g full" onclick="mm()">+ إضافة بائع</button></div>`:`<h1>المنتجات المتاحة</h1><div class="row" style="margin-bottom:8px"><div class="sp mu">البائع: <b>${esc((S.m.find(m=>m.id===mer)||{}).n||"")}</b></div><button class="g" onclick="mer='';cart=[];render()">تغيير البائع</button></div><div class="row" style="margin-bottom:8px"><input class="sp" type="search" placeholder="ابحث عن منتج أو باركود" value="${esc(ss)}" oninput="ssq(this.value)"><button class="g" onclick="scanSell()">مسح</button></div><div id="slist">${slist()}</div><h2>السلة</h2><div id="cart">${cartHtml()}</div><div class="sell-bottom"><button class="full" onclick="checkout()">إتمام البيع وإصدار فاتورة</button></div>`,
  mer:()=>`<h1>التجار</h1><button class="full" onclick="mm()" style="margin-bottom:10px">إضافة تاجر</button>${S.m.length?S.m.map(m=>{const iv=S.i.filter(i=>i.mid===m.id);return `<div class="card row" onclick="showMer('${m.id}')"><div class="sp"><b>${esc(m.n)}</b><div class="mu">${esc(m.ph||"")} ${iv.length} فاتورة</div></div><div style="text-align:left">${debt(m.id)>0?`<div class="mu out">متبقٍ عليه</div><div class="tot out" style="font-size:18px">${money(debt(m.id))}</div>`:`<div class="mu">مسدَّد</div>`}</div></div>`}).join(""):`<div class="card mu">لا يوجد تجار بعد. أضف أول تاجر.</div>`}`,
  inv:()=>`<h1>الفواتير</h1>${S.i.length?S.i.map(i=>`<div class="card row" onclick="showInv(${i.id})"><div class="sp"><b>فاتورة ${i.id} · ${esc(i.mn)}</b><div class="mu">${fd(i.d)}</div></div><div style="text-align:left"><div class="tot" style="font-size:18px">${money(i.t)}</div>${rem(i)>0?`<div class="out mu">متبقٍ ${money(rem(i))}</div>`:""}</div></div>`).join(""):`<div class="card mu">لا توجد فواتير بعد. تظهر هنا بعد أول عملية بيع.</div>`}`
 };
