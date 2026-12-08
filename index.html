@@ -67,7 +67,7 @@ const save=()=>{try{localStorage.setItem("mkhzan",JSON.stringify(S))}catch(e){to
 function repair(){let ch=false;S.i.forEach(i=>{if(i.mid&&!S.m.some(m=>m.id===i.mid)){S.m.push({id:i.mid,n:i.mn||"تاجر",ph:""});ch=true}});const mx=S.i.reduce((a,i)=>Math.max(a,+i.id||0),0);if((+S.n||1)<=mx){S.n=mx+1;ch=true}return ch}
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2200)}
 function modal(h){$("#sh").innerHTML=h;$("#md").classList.add("show")}
-async function closeM(){if(scanner){try{await scanner.stop()}catch(e){}scanner=null}$("#md").classList.remove("show");$("#sh").innerHTML=""}
+async function closeM(){scanToken++;await stopScanner();torchOn=false;$("#md").classList.remove("show");$("#sh").innerHTML=""}
 $("#md").addEventListener("click",e=>{if(e.target.id==="md")closeM()});
 const tabs=[["stock","المخزن"],["sell","بيع"],["mer","التجار"],["inv","الفواتير"]];
 function go(t){tab=t;render()}
@@ -185,11 +185,13 @@ function validRetailBarcode(raw){
  const s=normalizeBarcode(raw);
  if(!s||s.length>80||/[\u0000-\u001f]/.test(s))return false;
  if(/^\d+$/.test(s)){
-  if(s.length!==8&&s.length!==12&&s.length!==13)return false;
-  const body=s.slice(0,-1),check=+s.slice(-1);
-  let sum=0,weight=3;
-  for(let i=body.length-1;i>=0;i--){sum+=Number(body[i])*weight;weight=weight===3?1:3}
-  return (10-(sum%10))%10===check;
+  if([8,12,13,14].includes(s.length)){
+   const body=s.slice(0,-1),check=+s.slice(-1);
+   let sum=0,weight=3;
+   for(let i=body.length-1;i>=0;i--){sum+=Number(body[i])*weight;weight=weight===3?1:3}
+   return (10-(sum%10))%10===check;
+  }
+  return s.length>=3&&s.length<=80;
  }
  return /^[A-Za-z0-9._\/-]{3,80}$/.test(s);
 }
