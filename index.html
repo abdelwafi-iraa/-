@@ -235,11 +235,11 @@ function scan(cb){
    const formats=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A];
    instance=new Html5Qrcode("rd",{formatsToSupport:formats,verbose:false});scanner=instance;
    const config={
-    fps:15,
-    qrbox:(w,h)=>({width:Math.max(260,Math.min(520,w-20)),height:Math.max(85,Math.min(135,Math.round((w-20)/4)))}),
+    fps:20,
+    qrbox:(w,h)=>({width:Math.max(160,Math.min(520,w-24)),height:Math.max(70,Math.min(130,h-24,Math.round((w-24)/4)))}),
     aspectRatio:1.777,
     disableFlip:true,
-    videoConstraints:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}
+    
    };
    const onRead=(decodedText)=>{
     if(token!==scanToken)return;
@@ -249,7 +249,9 @@ function scan(cb){
      const el=$("#rm");if(el)el.textContent=barcodeHint(code);
      return;
     }
-    const now=Date.now();\n    if(code===lastCode&&now-lastReadAt<1800)sameCount++;else{lastCode=code;sameCount=1}\n    lastReadAt=now;
+    const now=Date.now();
+    if(code===lastCode&&now-lastReadAt<1800)sameCount++;else{lastCode=code;sameCount=1}
+    lastReadAt=now;
     const el=$("#rm");
     if(el)el.textContent=sameCount<2?"تم التقاط الرقم؛ ثبّت الهاتف لحظة للتحقق...":"تم التحقق من الباركود.";
     if(sameCount>=2)finish(code);
