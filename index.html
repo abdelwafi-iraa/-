@@ -60,7 +60,7 @@ const $=s=>document.querySelector(s);
 const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const money=n=>(+n||0).toFixed(2);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-let S={p:[],m:[],i:[],n:1},cart=[],tab="stock",mer="",qs="",ss="",img="",scanner=null;
+let S={p:[],m:[],i:[],n:1},cart=[],tab="stock",mer="",qs="",ss="",img="",scanner=null,torchOn=false;
 try{const r=localStorage.getItem("mkhzan");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 window.onerror=m=>{try{toast("خطأ: "+m)}catch(e){}};
 const save=()=>{try{localStorage.setItem("mkhzan",JSON.stringify(S))}catch(e){toast("تعذّر الحفظ: الذاكرة ممتلئة")}};
@@ -199,9 +199,21 @@ async function stopScanner(){
  const old=scanner;scanner=null;
  if(old){try{await old.stop()}catch(e){}try{await old.clear()}catch(e){}}
 }
+async function toggleTorch(){
+ const video=$("#rd video"),track=video&&video.srcObject&&video.srcObject.getVideoTracks()[0],btn=$("#torchBtn");
+ if(!track)return toast("الكاميرا لم تبدأ بعد.");
+ try{
+  const caps=track.getCapabilities?track.getCapabilities():{};
+  if(caps.torch===false)return toast("فلاش الكاميرا غير مدعوم في هذا الجهاز أو المتصفح.");
+  const next=!torchOn;
+  await track.applyConstraints({advanced:[{torch:next}]});
+  torchOn=next;
+  if(btn)btn.textContent=torchOn?"إطفاء فلاش الكاميرا":"تشغيل فلاش الكاميرا";
+ }catch(e){toast("تعذّر تشغيل الفلاش. قد لا تدعم الكاميرا هذه الخاصية.");}
+}
 function scan(cb){
  const token=++scanToken;
- modal(`<h2>مسح الباركود</h2><div id="rd" style="width:100%;min-height:250px;background:#111;border-radius:12px;overflow:hidden"></div><p class="mu" id="rm">ضع الباركود أفقيًا داخل الإطار. أبعد الهاتف قليلًا حتى تصبح الخطوط واضحة وثابتة.</p><div class="mu" style="margin:6px 0 10px">المسافة المناسبة غالبًا 10–20 سم، وتجنب انعكاس الضوء.</div><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="أدخل رقم الباركود يدويًا"><div class="row"><button class="sp" onclick="manual()">تأكيد الرقم</button><button class="g" onclick="backFromScanner()">رجوع</button></div>`);
+ modal(`<h2>مسح الباركود</h2><div id="rd" style="width:100%;min-height:250px;background:#111;border-radius:12px;overflow:hidden"></div><p class="mu" id="rm">ضع الباركود أفقيًا داخل الإطار. أبعد الهاتف قليلًا حتى تصبح الخطوط واضحة وثابتة.</p><div class="mu" style="margin:6px 0 10px">المسافة المناسبة غالبًا 10–20 سم، وتجنب انعكاس الضوء.</div><button id="torchBtn" class="g full" style="margin-bottom:8px" onclick="toggleTorch()">تشغيل فلاش الكاميرا</button><label class="g full" style="display:block;text-align:center;padding:11px;border-radius:10px;margin-bottom:8px;font-weight:700;background:var(--ac2);color:var(--ac)">التقاط صورة للباركود<input type="file" accept="image/*" capture="environment" hidden onchange="scanFile(this)"></label><input id="mb" inputmode="numeric" placeholder="أدخل رقم الباركود يدويًا"><div class="row"><button class="sp" onclick="manual()">تأكيد الرقم</button><button class="g" onclick="backFromScanner()">رجوع</button></div>`);
  window._cb=cb;
  let lastCode="",sameCount=0,lastReadAt=0;
  const finish=async value=>{
